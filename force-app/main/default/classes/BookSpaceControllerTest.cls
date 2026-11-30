@@ -279,6 +279,63 @@ private class BookSpaceControllerTest {
         Assert.areEqual('Confirmed', rebooked.status, 'Rebooking a cancelled slot should succeed.');
     }
 
+    @IsTest
+    static void testGuestUserCanBrowseBookLookupAndCancel() {
+        List<PermissionSetAssignment> guestAssignments = [
+            SELECT AssigneeId
+            FROM PermissionSetAssignment
+            WHERE
+                PermissionSet.Name = 'BookSpace_Guest_Access'
+                AND Assignee.UserType = 'Guest'
+                AND Assignee.IsActive = true
+            LIMIT 1
+        ];
+        if (guestAssignments.isEmpty()) {
+            return;
+        }
+
+        User guestUser = new User(Id = guestAssignments[0].AssigneeId);
+        Test.setMock(HttpCalloutMock.class, new FrankfurterSuccessMock());
+
+        System.runAs(guestUser) {
+            Test.startTest();
+            BookSpaceService.CatalogResponse catalog = BookSpaceController.getCatalogAndRates('All', 0);
+            Assert.isTrue(!catalog.spaces.isEmpty(), 'Guest user should see seeded workspaces.');
+
+            Id targetSpaceId = catalog.spaces[0].id;
+            List<BookSpaceService.BookedSlotDTO> slots = BookSpaceController.getBookedSlots(
+                targetSpaceId,
+                String.valueOf(Date.today())
+            );
+            Assert.isNotNull(slots, 'Guest user should be able to query anonymized booked slots.');
+
+            Datetime startDt = Datetime.newInstanceGmt(Date.today().addDays(5), Time.newInstance(10, 0, 0, 0));
+            BookSpaceController.ReservationInput input = new BookSpaceController.ReservationInput();
+            input.spaceId = targetSpaceId;
+            input.guestName = 'Guest Visitor';
+            input.guestEmail = 'guest.visitor@example.com';
+            input.startTime = startDt.formatGmt('yyyy-MM-dd\'T\'HH:mm:ss\'Z\'');
+            input.endTime = startDt.addHours(2).formatGmt('yyyy-MM-dd\'T\'HH:mm:ss\'Z\'');
+            input.promoCode = 'LAUNCH20';
+            input.currencyUsed = 'USD';
+
+            BookSpaceService.ReservationDTO created = BookSpaceController.createReservation(input);
+            BookSpaceService.ReservationDTO lookedUp = BookSpaceController.lookupReservation(
+                created.bookingCode,
+                created.accessPin
+            );
+            BookSpaceService.ReservationDTO cancelled = BookSpaceController.cancelReservation(
+                created.bookingCode,
+                created.accessPin
+            );
+            Test.stopTest();
+
+            Assert.areEqual('Confirmed', created.status, 'Guest user booking should succeed.');
+            Assert.areEqual(created.bookingCode, lookedUp.bookingCode, 'Guest lookup should return booking.');
+            Assert.areEqual('Cancelled', cancelled.status, 'Guest cancel should mark reservation Cancelled.');
+        }
+    }
+
     private static void assertThrowsReservationError(
         BookSpaceController.ReservationInput input,
         String expectedMessagePart

@@ -298,7 +298,7 @@ public with sharing class BookSpaceService {
             appliedPromoCode = promoRule.Code__c;
         }
 
-        Decimal discountUsd = subtotalUsd.multiply(discountPercent).divide(100, 2, RoundingMode.HALF_UP);
+        Decimal discountUsd = (subtotalUsd * discountPercent).divide(100, 2, RoundingMode.HALF_UP);
         Decimal totalUsd = (subtotalUsd - discountUsd).setScale(2, RoundingMode.HALF_UP);
         if (totalUsd < 0) {
             totalUsd = 0;
@@ -326,9 +326,7 @@ public with sharing class BookSpaceService {
             new List<Space_Reservation__c>{ reservation }
         );
         Space_Reservation__c sanitizedInsert = (Space_Reservation__c) decision.getRecords()[0];
-        insert sanitizedInsert;
-
-        Space_Reservation__c created = dataAccess.queryReservationById(sanitizedInsert.Id);
+        Space_Reservation__c created = dataAccess.insertAndFetchReservation(sanitizedInsert);
         return toReservationDTO(created, hours, hourlyRateUsd, subtotalUsd, discountPercent, discountUsd);
     }
 
@@ -507,7 +505,7 @@ public with sharing class BookSpaceService {
             ? (subtotalUsd - totalUsd).setScale(2, RoundingMode.HALF_UP)
             : 0;
         Decimal discountPercent = (subtotalUsd > 0 && discountUsd > 0)
-            ? discountUsd.multiply(100).divide(subtotalUsd, 2, RoundingMode.HALF_UP)
+            ? (discountUsd * 100).divide(subtotalUsd, 2, RoundingMode.HALF_UP)
             : 0;
         return toReservationDTO(res, hours, rateUsd, subtotalUsd, discountPercent, discountUsd);
     }
@@ -841,6 +839,11 @@ public with sharing class BookSpaceService {
                 LIMIT 1
             ];
             return matches.isEmpty() ? null : matches[0];
+        }
+
+        public Space_Reservation__c insertAndFetchReservation(Space_Reservation__c reservation) {
+            insert reservation;
+            return queryReservationById(reservation.Id);
         }
 
         public Space_Reservation__c markReservationCancelled(Id reservationId) {
