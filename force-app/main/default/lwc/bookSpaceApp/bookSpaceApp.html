@@ -1,0 +1,240 @@
+<template>
+    <div class="portal-shell" onnotify={handleNotify}>
+        <!-- Compact SaaS Hero Header -->
+        <header class="portal-header">
+            <div class="header-inner">
+                <div class="brand-cluster">
+                    <div class="brand-mark" aria-hidden="true">
+                        <svg viewBox="0 0 28 28" fill="none">
+                            <rect x="2" y="2" width="24" height="24" rx="7" fill="#4F46E5" />
+                            <path
+                                d="M9 9.5h6.5a3 3 0 010 6H9V9.5zm0 6h7.5a3 3 0 010 6H9v-6z"
+                                stroke="#FFFFFF"
+                                stroke-width="2"
+                                stroke-linejoin="round"
+                            />
+                        </svg>
+                    </div>
+                    <div>
+                        <div class="brand-title-row">
+                            <h1 class="brand-name">BookSpace</h1>
+                            <span class="portal-tag">Public Portal</span>
+                        </div>
+                        <p class="brand-subtitle">Workspace Booking &amp; Live FX Portal</p>
+                    </div>
+                </div>
+
+                <div class="header-controls">
+                    <!-- Live FX Badge -->
+                    <div class={fxBadgeClass} title={fxTooltip}>
+                        <span class={fxDotClass} aria-hidden="true"></span>
+                        <span class="fx-text">{fxBadgeLabel}</span>
+                    </div>
+
+                    <!-- Currency Switcher Pills -->
+                    <div class="currency-group" role="group" aria-label="Display currency">
+                        <template for:each={currencyOptions} for:item="curr">
+                            <button
+                                key={curr.code}
+                                type="button"
+                                class={curr.cssClass}
+                                data-currency={curr.code}
+                                aria-pressed={curr.isSelected}
+                                onclick={handleCurrencyChange}
+                            >
+                                {curr.code}
+                            </button>
+                        </template>
+                    </div>
+
+                    <!-- Tab Navigation -->
+                    <nav class="tab-nav" aria-label="Portal sections">
+                        <button
+                            type="button"
+                            class={browseTabClass}
+                            aria-current={browseAriaCurrent}
+                            onclick={handleShowBrowse}
+                        >
+                            Browse Spaces
+                        </button>
+                        <button
+                            type="button"
+                            class={myBookingTabClass}
+                            aria-current={myBookingAriaCurrent}
+                            onclick={handleShowMyBooking}
+                        >
+                            My Booking
+                        </button>
+                    </nav>
+                </div>
+            </div>
+        </header>
+
+        <!-- Main Content Area -->
+        <main class="portal-main">
+            <!-- Browse Spaces View -->
+            <template if:true={isBrowseView}>
+                <!-- Summary & Filter Strip -->
+                <section class="filter-strip" aria-label="Workspace filters">
+                    <div class="category-pills" role="group" aria-label="Workspace category">
+                        <template for:each={categoryOptions} for:item="cat">
+                            <button
+                                key={cat.value}
+                                type="button"
+                                class={cat.cssClass}
+                                data-category={cat.value}
+                                aria-pressed={cat.isActive}
+                                onclick={handleCategorySelect}
+                            >
+                                {cat.label}
+                            </button>
+                        </template>
+                    </div>
+
+                    <div class="filter-right">
+                        <span class="promo-callout">
+                            <span class="promo-dot" aria-hidden="true"></span>
+                            Promo <strong>LAUNCH20</strong> &bull; 20% off
+                        </span>
+
+                        <div class="capacity-filter">
+                            <label for="capacity-select" class="capacity-label">Capacity</label>
+                            <select
+                                id="capacity-select"
+                                class="capacity-select"
+                                onchange={handleCapacityChange}
+                            >
+                                <template for:each={capacityOptions} for:item="opt">
+                                    <option
+                                        key={opt.value}
+                                        value={opt.value}
+                                        selected={opt.isSelected}
+                                    >
+                                        {opt.label}
+                                    </option>
+                                </template>
+                            </select>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Result Count Summary -->
+                <template if:false={isLoadingCatalog}>
+                    <template if:false={catalogError}>
+                        <div class="results-summary-row">
+                            <p class="results-count">{resultsSummaryLabel}</p>
+                            <template if:true={hasActiveFilters}>
+                                <button type="button" class="reset-inline-btn" onclick={handleResetFilters}>
+                                    Reset Filters
+                                </button>
+                            </template>
+                        </div>
+                    </template>
+                </template>
+
+                <!-- Skeleton Loading Grid -->
+                <template if:true={isLoadingCatalog}>
+                    <div class="spaces-grid" aria-busy="true" aria-label="Loading workspaces and live FX rates">
+                        <template for:each={skeletonPlaceholders} for:item="item">
+                            <div key={item} class="skeleton-card">
+                                <div class="skeleton-banner"></div>
+                                <div class="skeleton-body">
+                                    <div class="skeleton-bar w-60"></div>
+                                    <div class="skeleton-bar w-85"></div>
+                                    <div class="skeleton-bar w-45"></div>
+                                </div>
+                            </div>
+                        </template>
+                    </div>
+                </template>
+
+                <!-- Error State -->
+                <template if:true={catalogError}>
+                    <div class="state-card error-state" role="alert">
+                        <h2 class="state-title">Unable to Load Workspaces</h2>
+                        <p class="state-desc">{catalogError}</p>
+                        <button type="button" class="primary-action-btn" onclick={handleRetryLoad}>
+                            Try Again
+                        </button>
+                    </div>
+                </template>
+
+                <!-- Empty State -->
+                <template if:true={showEmptyState}>
+                    <div class="state-card empty-state">
+                        <div class="empty-icon" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75">
+                                <circle cx="11" cy="11" r="7" />
+                                <path d="M21 21l-4.35-4.35" stroke-linecap="round" />
+                            </svg>
+                        </div>
+                        <h2 class="state-title">No workspaces match those filters</h2>
+                        <p class="state-desc">
+                            Try broadening the category or reducing the minimum seating capacity.
+                        </p>
+                        <button type="button" class="primary-action-btn" onclick={handleResetFilters}>
+                            Reset Filters
+                        </button>
+                    </div>
+                </template>
+
+                <!-- Workspace Grid -->
+                <template if:true={hasSpaces}>
+                    <div class="spaces-grid">
+                        <template for:each={spaces} for:item="space">
+                            <c-space-card
+                                key={space.id}
+                                space={space}
+                                selected-currency={selectedCurrency}
+                                fx-info={fxInfo}
+                                onselectspace={handleSelectSpace}
+                            ></c-space-card>
+                        </template>
+                    </div>
+                </template>
+            </template>
+
+            <!-- My Booking View -->
+            <template if:true={isMyBookingView}>
+                <c-my-booking-panel
+                    selected-currency={selectedCurrency}
+                    fx-info={fxInfo}
+                ></c-my-booking-panel>
+            </template>
+        </main>
+
+        <!-- Booking Modal -->
+        <template if:true={selectedSpace}>
+            <c-booking-modal
+                space={selectedSpace}
+                selected-currency={selectedCurrency}
+                fx-info={fxInfo}
+                onclose={handleCloseModal}
+                onviewbooking={handleViewBookingFromModal}
+            ></c-booking-modal>
+        </template>
+
+        <!-- Non-blocking Floating Toast Stack -->
+        <template if:true={hasToasts}>
+            <div class="toast-container" aria-live="polite" aria-atomic="true">
+                <template for:each={toasts} for:item="toast">
+                    <div key={toast.id} class={toast.cssClass} role="status">
+                        <div class="toast-content">
+                            <strong class="toast-title">{toast.title}</strong>
+                            <p class="toast-message">{toast.message}</p>
+                        </div>
+                        <button
+                            type="button"
+                            class="toast-close"
+                            data-id={toast.id}
+                            aria-label="Dismiss notification"
+                            onclick={handleDismissToast}
+                        >
+                            &times;
+                        </button>
+                    </div>
+                </template>
+            </div>
+        </template>
+    </div>
+</template>

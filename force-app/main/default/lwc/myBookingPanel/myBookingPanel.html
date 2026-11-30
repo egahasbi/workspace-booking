@@ -1,0 +1,162 @@
+<template>
+    <div class="my-booking-wrapper">
+        <div class="lookup-card">
+            <div class="lookup-header">
+                <h2 class="lookup-title">Manage Your Reservation</h2>
+                <p class="lookup-subtitle">
+                    Enter both your Booking Code and 6-digit Access PIN to view details or cancel your booking.
+                </p>
+            </div>
+
+            <form class="lookup-form" onsubmit={handleLookupSubmit}>
+                <div class="lookup-fields">
+                    <div class="field-group">
+                        <label for="lookup-code" class="field-label">Booking Code</label>
+                        <input
+                            id="lookup-code"
+                            type="text"
+                            class="text-input code-input"
+                            placeholder="BK-XXXXXX"
+                            maxlength="20"
+                            value={bookingCodeInput}
+                            oninput={handleCodeInput}
+                        />
+                    </div>
+
+                    <div class="field-group">
+                        <label for="lookup-pin" class="field-label">Access PIN</label>
+                        <input
+                            id="lookup-pin"
+                            type="text"
+                            inputmode="numeric"
+                            class="text-input pin-input"
+                            placeholder="6-digit PIN"
+                            maxlength="6"
+                            value={accessPinInput}
+                            oninput={handlePinInput}
+                        />
+                    </div>
+
+                    <div class="field-action">
+                        <button
+                            type="submit"
+                            class="lookup-btn"
+                            disabled={isSearching}
+                        >
+                            {searchButtonLabel}
+                        </button>
+                    </div>
+                </div>
+
+                <template if:true={lookupError}>
+                    <div class="error-banner" role="alert">
+                        {lookupError}
+                    </div>
+                </template>
+            </form>
+        </div>
+
+        <!-- Skeleton Loading State -->
+        <template if:true={isSearching}>
+            <div class="summary-skeleton" aria-busy="true" aria-label="Searching for reservation">
+                <div class="skeleton-line wide"></div>
+                <div class="skeleton-line medium"></div>
+                <div class="skeleton-line narrow"></div>
+            </div>
+        </template>
+
+        <!-- Reservation Result Card -->
+        <template if:true={reservation}>
+            <template if:false={isSearching}>
+                <section class="result-card" aria-label="Reservation Summary">
+                    <div class="result-top">
+                        <div>
+                            <div class="result-eyebrow">
+                                <span class="res-number">{reservation.reservationNumber}</span>
+                                <span class="res-code-pill">{reservation.bookingCode}</span>
+                            </div>
+                            <h3 class="result-space-name">{reservation.spaceName}</h3>
+                            <p class="result-space-meta">
+                                {reservation.spaceCategory} &bull; {reservation.floorLabel}
+                            </p>
+                        </div>
+
+                        <span class={statusBadgeClass}>{reservation.status}</span>
+                    </div>
+
+                    <div class="result-grid">
+                        <div class="detail-item">
+                            <span class="detail-label">Date</span>
+                            <span class="detail-value">{scheduleLabels.dateLabel}</span>
+                        </div>
+                        <div class="detail-item">
+                            <span class="detail-label">Time Window</span>
+                            <span class="detail-value">{scheduleLabels.timeRangeLabel} ({hoursLabel})</span>
+                        </div>
+                        <div class="detail-item">
+                            <span class="detail-label">Guest Name</span>
+                            <span class="detail-value">{reservation.guestName}</span>
+                        </div>
+                        <div class="detail-item">
+                            <span class="detail-label">Guest Email</span>
+                            <span class="detail-value">{reservation.guestEmail}</span>
+                        </div>
+                        <div class="detail-item">
+                            <span class="detail-label">Promo Applied</span>
+                            <span class="detail-value">{promoDisplayLabel}</span>
+                        </div>
+                        <div class="detail-item">
+                            <span class="detail-label">Total ({selectedCurrency})</span>
+                            <span class="detail-value total-highlight">
+                                {formattedTotal}
+                                <template if:true={showUsdReference}>
+                                    <span class="usd-note">({formattedUsdTotal})</span>
+                                </template>
+                            </span>
+                        </div>
+                    </div>
+
+                    <template if:true={canCancel}>
+                        <div class="result-actions">
+                            <template if:false={confirmingCancel}>
+                                <button
+                                    type="button"
+                                    class="cancel-outline-btn"
+                                    onclick={handleRequestCancel}
+                                >
+                                    Cancel Reservation
+                                </button>
+                            </template>
+
+                            <template if:true={confirmingCancel}>
+                                <div class="confirm-cancel-bar" role="alertdialog" aria-label="Confirm cancellation">
+                                    <span class="confirm-prompt">
+                                        Cancel this reservation? The time slot will be released immediately.
+                                    </span>
+                                    <div class="confirm-btn-group">
+                                        <button
+                                            type="button"
+                                            class="keep-btn"
+                                            onclick={handleAbortCancel}
+                                            disabled={isCancelling}
+                                        >
+                                            Keep Booking
+                                        </button>
+                                        <button
+                                            type="button"
+                                            class="confirm-danger-btn"
+                                            onclick={handleConfirmCancel}
+                                            disabled={isCancelling}
+                                        >
+                                            {cancelButtonLabel}
+                                        </button>
+                                    </div>
+                                </div>
+                            </template>
+                        </div>
+                    </template>
+                </section>
+            </template>
+        </template>
+    </div>
+</template>

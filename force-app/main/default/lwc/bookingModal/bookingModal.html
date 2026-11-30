@@ -1,0 +1,374 @@
+<template>
+    <div
+        class="modal-backdrop"
+        role="presentation"
+        onclick={handleBackdropClick}
+    >
+        <section
+            class="modal-dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="modal-heading"
+            onclick={stopPropagation}
+        >
+            <!-- Modal Header -->
+            <header class="modal-header">
+                <div class="modal-title-group">
+                    <div class="modal-badges">
+                        <span class="badge-category">{space.category}</span>
+                        <span class="badge-meta">{space.floorLabel}</span>
+                        <span class="badge-meta">Max {space.capacity} guests</span>
+                    </div>
+                    <h2 id="modal-heading" class="modal-title">{modalHeading}</h2>
+                </div>
+                <button
+                    type="button"
+                    class="close-btn"
+                    onclick={handleClose}
+                    aria-label="Close booking modal"
+                >
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                        <path d="M6 18L18 6M6 6l12 12" stroke-linecap="round" stroke-linejoin="round" />
+                    </svg>
+                </button>
+            </header>
+
+            <!-- Booking Form State -->
+            <template if:false={confirmedBooking}>
+                <div class="modal-body">
+                    <div class="modal-grid">
+                        <!-- Left Column: Date, Time Slots, Guest Info, Promo -->
+                        <div class="form-column">
+                            <!-- Date Selection -->
+                            <div class="section-block">
+                                <div class="section-header-row">
+                                    <label for="booking-date" class="field-label">1. Choose Date</label>
+                                    <div class="quick-date-pills">
+                                        <button
+                                            type="button"
+                                            class={todayPillClass}
+                                            onclick={handleSelectToday}
+                                        >
+                                            Today
+                                        </button>
+                                        <button
+                                            type="button"
+                                            class={tomorrowPillClass}
+                                            onclick={handleSelectTomorrow}
+                                        >
+                                            Tomorrow
+                                        </button>
+                                    </div>
+                                </div>
+                                <input
+                                    id="booking-date"
+                                    type="date"
+                                    class="text-input date-input"
+                                    value={selectedDate}
+                                    min={todayDate}
+                                    onchange={handleDateChange}
+                                />
+                            </div>
+
+                            <!-- Interactive Hourly Slot Picker -->
+                            <div class="section-block">
+                                <div class="section-header-row">
+                                    <span class="field-label">2. Select Hourly Time Slots (08:00 – 18:00)</span>
+                                    <template if:true={hasSelectedSlots}>
+                                        <button type="button" class="link-btn" onclick={handleClearSlots}>
+                                            Clear
+                                        </button>
+                                    </template>
+                                </div>
+
+                                <div class="slot-legend" aria-label="Time slot availability legend">
+                                    <span class="legend-item">
+                                        <span class="legend-dot dot-available"></span>Available
+                                    </span>
+                                    <span class="legend-item">
+                                        <span class="legend-dot dot-selected"></span>Selected
+                                    </span>
+                                    <span class="legend-item">
+                                        <span class="legend-dot dot-booked"></span>Booked
+                                    </span>
+                                    <span class="legend-item">
+                                        <span class="legend-dot dot-past"></span>Past
+                                    </span>
+                                </div>
+
+                                <template if:true={isLoadingSlots}>
+                                    <div class="slots-skeleton-grid" aria-busy="true" aria-label="Loading availability">
+                                        <div class="slot-skeleton"></div>
+                                        <div class="slot-skeleton"></div>
+                                        <div class="slot-skeleton"></div>
+                                        <div class="slot-skeleton"></div>
+                                        <div class="slot-skeleton"></div>
+                                        <div class="slot-skeleton"></div>
+                                        <div class="slot-skeleton"></div>
+                                        <div class="slot-skeleton"></div>
+                                        <div class="slot-skeleton"></div>
+                                        <div class="slot-skeleton"></div>
+                                    </div>
+                                </template>
+
+                                <template if:false={isLoadingSlots}>
+                                    <div class="slots-grid" role="group" aria-label="Hourly time slots">
+                                        <template for:each={timeSlots} for:item="slot">
+                                            <button
+                                                key={slot.hour}
+                                                type="button"
+                                                class={slot.cssClass}
+                                                disabled={slot.isDisabled}
+                                                data-hour={slot.hour}
+                                                aria-pressed={slot.isSelected}
+                                                aria-label={slot.ariaLabel}
+                                                onclick={handleSlotClick}
+                                            >
+                                                <span class="slot-time">{slot.label}</span>
+                                                <span class="slot-sub">{slot.statusText}</span>
+                                            </button>
+                                        </template>
+                                    </div>
+                                </template>
+
+                                <p class="helper-hint">
+                                    Tip: Click a start slot and an end slot to book multiple consecutive hours.
+                                </p>
+                                <template if:true={slotError}>
+                                    <p class="inline-error" role="alert">{slotError}</p>
+                                </template>
+                            </div>
+
+                            <!-- Guest Details -->
+                            <div class="section-block">
+                                <span class="field-label">3. Guest Details</span>
+                                <div class="input-pair">
+                                    <div class="input-group">
+                                        <label for="guest-name" class="sub-label">Full Name *</label>
+                                        <input
+                                            id="guest-name"
+                                            data-field="guest-name"
+                                            type="text"
+                                            class={guestNameInputClass}
+                                            placeholder="e.g., Jordan Vance"
+                                            maxlength="100"
+                                            value={guestName}
+                                            oninput={handleGuestNameInput}
+                                        />
+                                        <template if:true={nameError}>
+                                            <span class="inline-error" role="alert">{nameError}</span>
+                                        </template>
+                                    </div>
+
+                                    <div class="input-group">
+                                        <label for="guest-email" class="sub-label">Work Email *</label>
+                                        <input
+                                            id="guest-email"
+                                            data-field="guest-email"
+                                            type="email"
+                                            class={guestEmailInputClass}
+                                            placeholder="jordan@company.com"
+                                            value={guestEmail}
+                                            oninput={handleGuestEmailInput}
+                                        />
+                                        <template if:true={emailError}>
+                                            <span class="inline-error" role="alert">{emailError}</span>
+                                        </template>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Promo Code -->
+                            <div class="section-block">
+                                <div class="section-header-row">
+                                    <label for="promo-code" class="field-label">4. Promo Code (Optional)</label>
+                                    <button
+                                        type="button"
+                                        class="promo-hint-badge"
+                                        onclick={handleApplyLaunchPromo}
+                                        title="Click to apply LAUNCH20"
+                                    >
+                                        Use LAUNCH20 (20% Off)
+                                    </button>
+                                </div>
+                                <div class="promo-row">
+                                    <input
+                                        id="promo-code"
+                                        type="text"
+                                        class="text-input promo-input"
+                                        placeholder="Enter code (e.g., LAUNCH20)"
+                                        maxlength="30"
+                                        value={promoCodeInput}
+                                        oninput={handlePromoInput}
+                                    />
+                                    <button
+                                        type="button"
+                                        class="secondary-btn"
+                                        onclick={handleApplyPromoClick}
+                                        disabled={isValidatingPromo}
+                                    >
+                                        {promoButtonLabel}
+                                    </button>
+                                </div>
+                                <template if:true={promoFeedback}>
+                                    <p class={promoFeedbackClass} role="status">{promoFeedback}</p>
+                                </template>
+                            </div>
+                        </div>
+
+                        <!-- Right Column: Sticky Live Price Breakdown -->
+                        <aside class="summary-column">
+                            <div class="summary-card">
+                                <h3 class="summary-heading">Price Breakdown</h3>
+
+                                <div class="summary-meta-box">
+                                    <div class="summary-row">
+                                        <span class="summary-label">Workspace</span>
+                                        <span class="summary-val">{space.name}</span>
+                                    </div>
+                                    <div class="summary-row">
+                                        <span class="summary-label">Date</span>
+                                        <span class="summary-val">{formattedSelectedDate}</span>
+                                    </div>
+                                    <div class="summary-row">
+                                        <span class="summary-label">Time Window</span>
+                                        <span class="summary-val">{selectedWindowLabel}</span>
+                                    </div>
+                                    <div class="summary-row">
+                                        <span class="summary-label">Duration</span>
+                                        <span class="summary-val">{selectedHoursLabel}</span>
+                                    </div>
+                                </div>
+
+                                <div class="summary-divider"></div>
+
+                                <div class="summary-pricing">
+                                    <div class="summary-row">
+                                        <span class="summary-label">Hourly Rate</span>
+                                        <span class="summary-val">{formattedHourlyRate}</span>
+                                    </div>
+                                    <div class="summary-row">
+                                        <span class="summary-label">Subtotal</span>
+                                        <span class="summary-val">{formattedSubtotal}</span>
+                                    </div>
+                                    <template if:true={hasActiveDiscount}>
+                                        <div class="summary-row discount-row">
+                                            <span class="summary-label">Promo ({appliedPromoCode} • {discountPercent}%)</span>
+                                            <span class="summary-val">−{formattedDiscount}</span>
+                                        </div>
+                                    </template>
+                                </div>
+
+                                <div class="summary-divider"></div>
+
+                                <div class="summary-total-row">
+                                    <div>
+                                        <span class="total-label">Total ({selectedCurrency})</span>
+                                        <template if:true={showUsdTotalReference}>
+                                            <span class="usd-sub-total">Base settlement: {formattedUsdTotal}</span>
+                                        </template>
+                                    </div>
+                                    <span class="total-amount">{formattedTotal}</span>
+                                </div>
+
+                                <template if:true={formError}>
+                                    <div class="form-error-banner" role="alert">
+                                        {formError}
+                                    </div>
+                                </template>
+
+                                <button
+                                    type="button"
+                                    class="primary-submit-btn"
+                                    onclick={handleSubmitReservation}
+                                    disabled={isSubmitting}
+                                >
+                                    {submitButtonLabel}
+                                </button>
+
+                                <p class="server-note">
+                                    Rates and discounts are verified server-side upon confirmation.
+                                </p>
+                            </div>
+                        </aside>
+                    </div>
+                </div>
+            </template>
+
+            <!-- Confirmation Screen -->
+            <template if:true={confirmedBooking}>
+                <div class="confirmation-body">
+                    <div class="success-hero">
+                        <div class="success-icon-circle" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                                <path d="M5 13l4 4L19 7" stroke-linecap="round" stroke-linejoin="round" />
+                            </svg>
+                        </div>
+                        <h3 class="success-title">You&apos;re all set! Space Reserved.</h3>
+                        <p class="success-subtitle">
+                            Save your Booking Code and Access PIN below to view or manage your reservation anytime.
+                        </p>
+                    </div>
+
+                    <div class="credentials-grid">
+                        <div class="credential-box">
+                            <span class="credential-label">Booking Code</span>
+                            <div class="credential-value-row">
+                                <strong class="credential-value">{confirmedBooking.bookingCode}</strong>
+                                <button
+                                    type="button"
+                                    class="copy-btn"
+                                    onclick={handleCopyCode}
+                                >
+                                    {copyCodeLabel}
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="credential-box">
+                            <span class="credential-label">Access PIN</span>
+                            <div class="credential-value-row">
+                                <strong class="credential-value">{confirmedBooking.accessPin}</strong>
+                                <button
+                                    type="button"
+                                    class="copy-btn"
+                                    onclick={handleCopyPin}
+                                >
+                                    {copyPinLabel}
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="receipt-card">
+                        <div class="receipt-row">
+                            <span class="receipt-key">Workspace</span>
+                            <span class="receipt-val">{confirmedBooking.spaceName} ({confirmedBooking.floorLabel})</span>
+                        </div>
+                        <div class="receipt-row">
+                            <span class="receipt-key">Schedule</span>
+                            <span class="receipt-val">{confirmedScheduleLabel}</span>
+                        </div>
+                        <div class="receipt-row">
+                            <span class="receipt-key">Guest</span>
+                            <span class="receipt-val">{confirmedBooking.guestName} ({confirmedBooking.guestEmail})</span>
+                        </div>
+                        <div class="receipt-row">
+                            <span class="receipt-key">Total Confirmed</span>
+                            <span class="receipt-val receipt-total">{formattedConfirmedTotal}</span>
+                        </div>
+                    </div>
+
+                    <div class="confirmation-actions">
+                        <button type="button" class="secondary-btn" onclick={handleViewMyBooking}>
+                            View in My Booking
+                        </button>
+                        <button type="button" class="primary-submit-btn done-btn" onclick={handleClose}>
+                            Done
+                        </button>
+                    </div>
+                </div>
+            </template>
+        </section>
+    </div>
+</template>

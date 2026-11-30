@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Space__c</fullName>
+    <deleteConstraint>SetNull</deleteConstraint>
+    <description>Lookup to the reserved Booking Space record.</description>
+    <label>Booking Space</label>
+    <referenceTo>Booking_Space__c</referenceTo>
+    <relationshipLabel>Space Reservations</relationshipLabel>
+    <relationshipName>Space_Reservations</relationshipName>
+    <required>false</required>
+    <trackTrending>false</trackTrending>
+    <type>Lookup</type>
+</CustomField>
