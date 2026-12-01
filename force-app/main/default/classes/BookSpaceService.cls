@@ -4,7 +4,7 @@
  */
 public with sharing class BookSpaceService {
     private static final String FRANKFURTER_ENDPOINT = 'https://api.frankfurter.app/latest?from=USD&to=IDR,SGD';
-    private static final Integer HTTP_TIMEOUT_MS = 6000;
+    private static final Integer HTTP_TIMEOUT_MS = 10000;
     private static final Decimal FALLBACK_IDR_RATE = 15850.00;
     private static final Decimal FALLBACK_SGD_RATE = 1.34;
     private static final Long ONE_HOUR_MS = 3600000L;
@@ -388,13 +388,7 @@ public with sharing class BookSpaceService {
         info.fetchedAtIso = formatIsoUtc(System.now());
 
         try {
-            HttpRequest request = new HttpRequest();
-            request.setEndpoint(FRANKFURTER_ENDPOINT);
-            request.setMethod('GET');
-            request.setTimeout(HTTP_TIMEOUT_MS);
-
-            Http http = new Http();
-            HttpResponse response = http.send(request);
+            HttpResponse response = sendGetWithRedirects(FRANKFURTER_ENDPOINT, 2);
 
             if (response != null && response.getStatusCode() == 200 && !String.isBlank(response.getBody())) {
                 Map<String, Object> payload = (Map<String, Object>) JSON.deserializeUntyped(response.getBody());
@@ -419,6 +413,33 @@ public with sharing class BookSpaceService {
         }
 
         return info;
+    }
+
+    private static HttpResponse sendGetWithRedirects(String endpoint, Integer maxRedirects) {
+        String currentUrl = endpoint;
+        Http http = new Http();
+        for (Integer hop = 0; hop <= maxRedirects; hop++) {
+            HttpRequest request = new HttpRequest();
+            request.setEndpoint(currentUrl);
+            request.setMethod('GET');
+            request.setTimeout(HTTP_TIMEOUT_MS);
+
+            HttpResponse response = http.send(request);
+            if (response == null) {
+                return null;
+            }
+            Integer status = response.getStatusCode();
+            if (status == 301 || status == 302 || status == 307 || status == 308) {
+                String location = response.getHeader('Location');
+                if (String.isBlank(location) || hop == maxRedirects) {
+                    return response;
+                }
+                currentUrl = location.trim();
+                continue;
+            }
+            return response;
+        }
+        return null;
     }
 
     private static Decimal parsePositiveDecimal(Object rawValue) {

@@ -21,6 +21,28 @@ private class BookSpaceControllerTest {
     }
 
     /**
+     * @description Mock HTTP callout simulating an HTTP 301 redirect followed by HTTP 200.
+     */
+    private class FrankfurterRedirectMock implements HttpCalloutMock {
+        public HttpResponse respond(HttpRequest req) {
+            HttpResponse res = new HttpResponse();
+            if (req.getEndpoint().contains('api.frankfurter.app')) {
+                res.setStatusCode(301);
+                res.setHeader('Location', 'https://api.frankfurter.dev/v1/latest?from=USD&to=IDR,SGD');
+                return res;
+            }
+            Assert.isTrue(
+                req.getEndpoint().contains('api.frankfurter.dev'),
+                'Expected redirected callout to Frankfurter v1 endpoint.'
+            );
+            res.setStatusCode(200);
+            res.setHeader('Content-Type', 'application/json');
+            res.setBody('{"amount":1.0,"base":"USD","date":"2026-12-01","rates":{"IDR":16200.0,"SGD":1.36}}');
+            return res;
+        }
+    }
+
+    /**
      * @description Mock HTTP callout simulating an upstream HTTP 503 failure.
      */
     private class FrankfurterErrorMock implements HttpCalloutMock {
@@ -81,6 +103,19 @@ private class BookSpaceControllerTest {
 
         Assert.isFalse(exceptionCatalog.fxInfo.isLive, 'FX indicator should fall back on CalloutException.');
         Assert.areEqual('Fallback Reference Rates', exceptionCatalog.fxInfo.sourceLabel);
+    }
+
+    @IsTest
+    static void testGetCatalogAndRatesFollowsRedirect() {
+        Test.setMock(HttpCalloutMock.class, new FrankfurterRedirectMock());
+
+        Test.startTest();
+        BookSpaceService.CatalogResponse catalog = BookSpaceController.getCatalogAndRates('All', 0);
+        Test.stopTest();
+
+        Assert.isTrue(catalog.fxInfo.isLive, 'FX indicator should be live after following 301 redirect.');
+        Assert.areEqual(16200.0, catalog.fxInfo.idrRate, 'Expected redirected IDR rate.');
+        Assert.areEqual(1.36, catalog.fxInfo.sgdRate, 'Expected redirected SGD rate.');
     }
 
     @IsTest

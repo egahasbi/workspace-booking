@@ -37,6 +37,7 @@ export default class BookSpaceApp extends LightningElement {
     selectedSpace = null;
 
     _toastCounter = 0;
+    _catalogRequestSeq = 0;
     _skeletonItems = [1, 2, 3, 4, 5, 6];
 
     connectedCallback() {
@@ -144,6 +145,8 @@ export default class BookSpaceApp extends LightningElement {
     }
 
     async loadCatalog() {
+        this._catalogRequestSeq += 1;
+        const requestSeq = this._catalogRequestSeq;
         this.isLoadingCatalog = true;
         this.catalogError = '';
 
@@ -152,13 +155,21 @@ export default class BookSpaceApp extends LightningElement {
                 category: this.selectedCategory,
                 minCapacity: Number(this.minCapacity) || 0
             });
+            if (requestSeq !== this._catalogRequestSeq) {
+                return;
+            }
             this.spaces = response?.spaces || [];
             this.fxInfo = response?.fxInfo || null;
         } catch (error) {
+            if (requestSeq !== this._catalogRequestSeq) {
+                return;
+            }
             this.spaces = [];
             this.catalogError = extractErrorMessage(error);
         } finally {
-            this.isLoadingCatalog = false;
+            if (requestSeq === this._catalogRequestSeq) {
+                this.isLoadingCatalog = false;
+            }
         }
     }
 
@@ -171,10 +182,18 @@ export default class BookSpaceApp extends LightningElement {
 
     handleShowBrowse() {
         this.activeTab = 'browse';
+        this.scrollToTop();
     }
 
     handleShowMyBooking() {
         this.activeTab = 'myBooking';
+        this.scrollToTop();
+    }
+
+    scrollToTop() {
+        if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
     }
 
     handleCategorySelect(event) {
@@ -215,6 +234,7 @@ export default class BookSpaceApp extends LightningElement {
         const { bookingCode, accessPin } = event.detail || {};
         this.selectedSpace = null;
         this.activeTab = 'myBooking';
+        this.scrollToTop();
 
         // Wait one microtask so <c-my-booking-panel> mounts before calling its @api method.
         Promise.resolve().then(() => {

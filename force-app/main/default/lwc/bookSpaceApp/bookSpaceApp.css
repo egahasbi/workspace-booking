@@ -427,8 +427,8 @@
 /* Non-blocking Toast Stack */
 .toast-container {
     position: fixed;
-    right: 20px;
-    bottom: 20px;
+    top: 16px;
+    right: 16px;
     z-index: 9999;
     display: flex;
     flex-direction: column;
@@ -491,6 +491,12 @@
 @media (max-width: 1024px) {
     .spaces-grid {
         grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 960px) {
+    .portal-header {
+        position: static;
     }
 }
 
